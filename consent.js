@@ -2,35 +2,27 @@
   const STORAGE_KEY = "checkdr-analytics-consent";
   const GTM_ID = "GTM-PP972P5P";
   const AHREFS_KEY = "JYJKjwBzSK4mcCZ4VELUEA";
-  let bannerKeydownHandler = null;
+  let keydownHandler = null;
+  let previousBodyOverflow = "";
+  let inertSiblings = [];
 
   window.dataLayer = window.dataLayer || [];
-  window.gtag = window.gtag || function () {
-    window.dataLayer.push(arguments);
-  };
-
-  // Queue Consent Mode v2 defaults before requesting any analytics script.
+  window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
   window.gtag("consent", "default", {
-    ad_storage: "denied",
-    analytics_storage: "denied",
-    ad_user_data: "denied",
-    ad_personalization: "denied",
-    wait_for_update: 500
+    ad_storage: "denied", analytics_storage: "denied",
+    ad_user_data: "denied", ad_personalization: "denied", wait_for_update: 500
   });
 
   function hasValidGtmId() {
     return /^GTM-[A-Z0-9]+$/.test(GTM_ID) && GTM_ID !== "GTM-XXXXXXX";
   }
-
   function updateConsent(analyticsGranted) {
     window.gtag("consent", "update", {
       ad_storage: "denied",
       analytics_storage: analyticsGranted ? "granted" : "denied",
-      ad_user_data: "denied",
-      ad_personalization: "denied"
+      ad_user_data: "denied", ad_personalization: "denied"
     });
   }
-
   function clearAnalyticsCookies() {
     document.cookie.split(";").forEach(function (item) {
       const name = item.trim().split("=")[0];
@@ -40,7 +32,6 @@
       }
     });
   }
-
   function loadGoogleTagManager() {
     if (!hasValidGtmId() || window.__checkdrGtmLoaded) return;
     window.__checkdrGtmLoaded = true;
@@ -50,7 +41,6 @@
     script.src = "https://www.googletagmanager.com/gtm.js?id=" + encodeURIComponent(GTM_ID);
     document.head.appendChild(script);
   }
-
   function loadAhrefsAnalytics() {
     if (window.__checkdrAhrefsLoaded) return;
     window.__checkdrAhrefsLoaded = true;
@@ -60,113 +50,130 @@
     script.dataset.key = AHREFS_KEY;
     document.head.appendChild(script);
   }
-
   function enableAnalytics() {
-    if (!hasValidGtmId()) {
-      updateConsent(false);
-      return;
-    }
+    if (!hasValidGtmId()) { updateConsent(false); return; }
     updateConsent(true);
     loadGoogleTagManager();
     loadAhrefsAnalytics();
   }
-
   function revokeConsent() {
     updateConsent(false);
     clearAnalyticsCookies();
   }
+  function lockPage(overlay) {
+    previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    inertSiblings = Array.from(document.body.children).filter(function (child) {
+      return child !== overlay;
+    }).map(function (child) {
+      const wasInert = child.inert;
+      child.inert = true;
+      return { element: child, wasInert: wasInert };
+    });
+  }
+  function unlockPage() {
+    document.body.style.overflow = previousBodyOverflow;
+    inertSiblings.forEach(function (item) { item.element.inert = item.wasInert; });
+    inertSiblings = [];
+  }
 
-  function banner(options) {
+  function showConsent(options) {
     options = options || {};
-    let box = document.getElementById("cookieConsentBanner");
     const choice = options.choice || "";
+    const fromSettings = options.fromSettings === true;
     const returnFocus = options.returnFocus || null;
-    if (!box) {
-      box = document.createElement("div");
-      box.id = "cookieConsentBanner";
-      box.className = "cookie-consent";
-      box.setAttribute("role", "dialog");
-      box.setAttribute("aria-modal", "false");
-      box.setAttribute("aria-labelledby", "cookieConsentHeading");
-      box.setAttribute("aria-describedby", "cookieConsentDescription");
-      box.innerHTML = '<h2 id="cookieConsentHeading" class="visually-hidden">Cookie preferences</h2><p id="cookieConsentChoice" class="cookie-consent-choice" aria-live="polite"></p><p id="cookieConsentDescription">CheckDR uses Google Analytics and Ahrefs Web Analytics to understand site usage if you accept. Cloudflare Web Analytics may also measure page performance through a separate Cloudflare dashboard setting. Read our <a href="/privacy.html">Privacy Policy</a> for details.</p><div class="cookie-consent-actions"><button type="button" id="cookieAccept" class="btn btn-secondary">Accept analytics</button><button type="button" id="cookieReject" class="btn btn-secondary">Reject</button><button type="button" id="cookieClose" class="btn btn-secondary">Close</button></div>';
-      document.body.appendChild(box);
-    }
+    const oldOverlay = document.getElementById("cookieConsentOverlay");
+    if (oldOverlay) { oldOverlay.remove(); unlockPage(); }
+
+    const overlay = document.createElement("div");
+    overlay.id = "cookieConsentOverlay";
+    overlay.className = "cookie-consent-overlay";
+    const box = document.createElement("section");
+    box.id = "cookieConsentBanner";
+    box.className = "cookie-consent";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-labelledby", "cookieConsentHeading");
+    box.setAttribute("aria-describedby", "cookieConsentDescription");
+    box.innerHTML =
+      '<h2 id="cookieConsentHeading">Your privacy matters</h2>' +
+      '<p id="cookieConsentChoice" class="cookie-consent-choice" aria-live="polite"></p>' +
+      '<p id="cookieConsentDescription">CheckDR uses essential storage to make the website and its security features work. With your permission, Google Analytics and Ahrefs Web Analytics help us understand site usage. Choose whether to allow optional analytics. Read our <a href="/privacy.html">Privacy Policy</a> for details.</p>' +
+      '<div class="cookie-consent-actions">' +
+      '<button type="button" id="cookieAcceptAll" class="btn btn-primary">Accept All Cookies</button>' +
+      '<button type="button" id="cookieEssential" class="btn btn-secondary">Accept Essential Cookies</button>' +
+      (fromSettings ? '<button type="button" id="cookieClose" class="btn btn-secondary">Close</button>' : '') +
+      '</div>';
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    lockPage(overlay);
 
     box.querySelector("#cookieConsentChoice").textContent =
-      choice === "accepted" ? "Current choice: analytics accepted." :
-      choice === "rejected" ? "Current choice: analytics rejected." :
-      "Current choice: no analytics choice saved.";
-
-    const accept = box.querySelector("#cookieAccept");
-    const reject = box.querySelector("#cookieReject");
-    const closeButton = box.querySelector("#cookieClose");
-    closeButton.hidden = options.fromSettings !== true;
+      choice === "accepted" ? "Your current choice: all cookies, including optional analytics." :
+      choice === "essential" ? "Your current choice: essential cookies only." :
+      "Please choose an option to continue.";
 
     function close(restoreFocus) {
-      if (bannerKeydownHandler) {
-        document.removeEventListener("keydown", bannerKeydownHandler);
-        bannerKeydownHandler = null;
+      if (keydownHandler) {
+        document.removeEventListener("keydown", keydownHandler);
+        keydownHandler = null;
       }
-      box.remove();
+      overlay.remove();
+      unlockPage();
       if (restoreFocus && returnFocus && returnFocus.isConnected) returnFocus.focus();
     }
-
-    // Replace any prior handler so reopening the banner never stacks listeners.
-    if (bannerKeydownHandler) {
-      document.removeEventListener("keydown", bannerKeydownHandler);
-      bannerKeydownHandler = null;
+    function saveChoice(value) {
+      try { localStorage.setItem(STORAGE_KEY, value); } catch (_) {}
+      if (value === "accepted") enableAnalytics();
+      else revokeConsent();
+      close(true);
     }
-    bannerKeydownHandler = function (event) {
-      if (event.key === "Escape" && box.contains(document.activeElement)) {
+
+    box.querySelector("#cookieAcceptAll").onclick = function () { saveChoice("accepted"); };
+    box.querySelector("#cookieEssential").onclick = function () { saveChoice("essential"); };
+    const closeButton = box.querySelector("#cookieClose");
+    if (closeButton) closeButton.onclick = function () { close(true); };
+
+    if (keydownHandler) document.removeEventListener("keydown", keydownHandler);
+    keydownHandler = function (event) {
+      if (event.key === "Escape") {
         event.preventDefault();
-        close(true);
+        if (fromSettings) close(true);
+      }
+      if (event.key === "Tab") {
+        const controls = Array.from(box.querySelectorAll("button, a[href]")).filter(function (el) {
+          return !el.disabled && el.offsetParent !== null;
+        });
+        if (!controls.length) return;
+        const first = controls[0], last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault(); last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault(); first.focus();
+        }
       }
     };
-    document.addEventListener("keydown", bannerKeydownHandler);
-
-    function acceptChoice() {
-      try { localStorage.setItem(STORAGE_KEY, "accepted"); } catch (_) {}
-      close(true);
-      enableAnalytics();
-    }
-
-    function rejectChoice() {
-      const hadLoadedAnalytics = !!(window.__checkdrGtmLoaded || window.__checkdrAhrefsLoaded);
-      try { localStorage.setItem(STORAGE_KEY, "rejected"); } catch (_) {}
-      revokeConsent();
-      close(true);
-      // Already-executing third-party scripts cannot be unloaded reliably; reload the document.
-      if (hadLoadedAnalytics) window.location.reload();
-    }
-
-    accept.onclick = acceptChoice;
-    reject.onclick = rejectChoice;
-    closeButton.onclick = function () { close(true); };
-    if (options.moveFocus) accept.focus();
+    document.addEventListener("keydown", keydownHandler);
+    box.querySelector("#cookieAcceptAll").focus();
   }
 
   function init() {
     let choice = "";
     try { choice = localStorage.getItem(STORAGE_KEY) || ""; } catch (_) {}
-
-    if (choice === "accepted") {
-      enableAnalytics();
-    } else {
+    if (choice === "accepted") enableAnalytics();
+    else {
       updateConsent(false);
-      if (!choice || choice === "pending") banner({ choice: choice });
+      if (choice !== "essential") showConsent({ choice: choice });
     }
-
     document.querySelectorAll("#cookieSettingsLink").forEach(function (link) {
       link.addEventListener("click", function (event) {
         event.preventDefault();
         let currentChoice = "";
         try { currentChoice = localStorage.getItem(STORAGE_KEY) || ""; } catch (_) {}
-        banner({ moveFocus: true, returnFocus: link, choice: currentChoice, fromSettings: true });
+        showConsent({ choice: currentChoice, fromSettings: true, returnFocus: link });
       });
     });
   }
-
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();
