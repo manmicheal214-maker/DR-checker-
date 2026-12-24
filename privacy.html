@@ -31,7 +31,7 @@
   </section>
   <section class="panel content-panel">
     <h2>Analytics providers and information collected</h2>
-    <p>CheckDR loads Google Tag Manager and Ahrefs Web Analytics only after a visitor selects <strong>Accept analytics</strong>. Neither analytics script is requested before acceptance. Selecting Reject prevents either service from loading.</p>
+    <p>CheckDR loads Google Tag Manager and Ahrefs Web Analytics only after a visitor selects <strong>Accept All Cookies</strong>. Neither analytics script is requested before acceptance. Selecting <strong>Accept Essential Cookies</strong> keeps optional analytics disabled; essential site and security functions remain available.</p>
     <h3>Google Analytics through Google Tag Manager</h3>
     <p>Google Tag Manager (container <code>GTM-PP972P5P</code>) loads tags. CheckDR does not load a separate, hard-coded Google Analytics script. Google Analytics 4 runs as a tag configured inside this GTM container. When the tag fires, Google Analytics can collect page views, site interactions, page/referrer information, approximate location, and browser/device information. The precise events and any additional tags depend on the live GTM container configuration.</p>
     <p>GTM itself is a tag manager, not the analytics service. A GA4 tag commonly uses first-party cookies <code>_ga</code> and <code>_ga_*</code> for browser identification and analytics state. Other tags configured in GTM may set additional cookies.</p>
@@ -52,7 +52,7 @@
   </section>
   <section class="panel content-panel">
     <h2>Changing or withdrawing consent</h2>
-    <p>Select <strong>Cookie settings</strong> in the footer to review or change your current choice. Opening settings does not change or withdraw consent. Close or press Escape to dismiss the banner while keeping your existing choice. Select <strong>Accept analytics</strong> to enable Google Analytics through Google Tag Manager and Ahrefs Web Analytics; this grants only the analytics_storage consent signal. Advertising-related consent signals remain denied. Select <strong>Reject</strong> to deny analytics consent and prevent the optional analytics scripts from loading on subsequent page loads.</p>
+    <p>Select <strong>Cookie settings</strong> in the footer to review or change your current choice. Opening settings does not change or withdraw consent. The consent dialog blocks access to the page until a choice is made. Select <strong>Accept All Cookies</strong> to enable Google Analytics through Google Tag Manager and Ahrefs Web Analytics; this grants only the analytics_storage consent signal. Advertising-related consent signals remain denied. Select <strong>Accept Essential Cookies</strong> to keep optional analytics disabled while retaining essential site functionality.</p>
     <p>If Google Tag Manager or Ahrefs Web Analytics has already loaded in the current page, choosing Reject updates consent, clears known Google Analytics/advertising cookies where possible, and reloads the page because already-running third-party scripts cannot be reliably unloaded in place. Your choice is stored in this browser's local storage. Cloudflare Web Analytics traffic statistics and Cloudflare Turnstile security checks are not controlled by this optional analytics setting. Clearing site data or using another browser/device resets the saved choice.</p>
   </section>
   <section class="panel content-panel">
