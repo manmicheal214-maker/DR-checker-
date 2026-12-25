@@ -1,4 +1,4 @@
-const apiBase = "https://bulk-dr-checker.manmicheal214.workers.dev";
+const apiBase = "https://api.checkdr.net";
 const $ = (id) => document.getElementById(id);
 const domainInput = $("auditDomain");
 const discoverButton = $("discoverRun");

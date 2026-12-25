@@ -1,4 +1,4 @@
-const apiBase="https://bulk-dr-checker.manmicheal214.workers.dev";
+const apiBase="https://api.checkdr.net";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const input=$("singleAuditUrl"),run=$("singleAuditRun"),clear=$("singleAuditClear"),loading=$("singleAuditLoading"),error=$("singleAuditError"),errorText=$("singleAuditErrorText"),results=$("singleAuditResults");

@@ -2,7 +2,7 @@
  * Bulk DR Checker
  */
 
-const API_URL = "https://bulk-dr-checker.manmicheal214.workers.dev/check-dr";
+const API_URL = "https://api.checkdr.net/check-dr";
 const MAX_DOMAINS = 100;
 const RESULTS_PER_PAGE = 25;
 const SEARCH_DEBOUNCE_MS = 250;
