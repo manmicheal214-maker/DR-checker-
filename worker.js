@@ -959,6 +959,11 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders(request, env) });
     }
 
+    if (request.method === "POST" &&
+        (!env?.ALLOWED_ORIGIN || request.headers.get("Origin") !== env.ALLOWED_ORIGIN)) {
+      return jsonResponse({ success: false, error: "Origin is not allowed." }, 403, request, env);
+    }
+
     const url = new URL(request.url);
 
     if (url.pathname === "/health" && request.method === "GET") {
