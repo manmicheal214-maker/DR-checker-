@@ -186,6 +186,8 @@ https://YOUR-USERNAME.github.io
 
 Do not include the `/bulk-dr-checker/` path in `ALLOWED_ORIGIN`.
 
+The Worker accepts POST requests only when their `Origin` exactly matches `ALLOWED_ORIGIN`; requests with a missing or different origin are rejected. This protects browser-facing endpoints from cross-origin websites, but `Origin` is not authentication and can be omitted or forged by direct HTTP clients. No server-to-server exception is configured.
+
 ---
 
 # 6. Configure Frontend
@@ -436,10 +438,10 @@ Run the same check locally with:
 node scripts/sync-tools.js --check
 ```
 
-Run focused frontend regression tests with:
+Run the focused frontend and Worker origin regression tests with:
 
 ```bash
-node --test tests/frontend.test.js
+node --test tests/*.test.js
 ```
 
 No framework or build step is required.
