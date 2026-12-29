@@ -9,6 +9,7 @@ const read = (path) => fs.readFileSync(new URL(path, root), "utf8");
 class Element {
   constructor() {
     this.value = "";
+    this.style = {};
     this.listeners = {};
     this.attributes = new Set();
     this.children = [];
@@ -87,21 +88,82 @@ test("DR CSV cells neutralize spreadsheet formulas", () => {
   assert.equal(context.escapeCsv(" safe.example"), " safe.example");
 });
 
-test("title-length meter renders balanced markup", () => {
+test("title and description indicators measure text and apply their pixel thresholds", () => {
   const elements = new Map([
-    ["titleInput", Object.assign(new Element(), { value: "Title" })],
-    ["descriptionInput", Object.assign(new Element(), { value: "Description" })],
+    ["titleInput", new Element()],
+    ["descriptionInput", new Element()],
     ["titleMeter", new Element()],
     ["descriptionMeter", new Element()],
   ]);
+  const measured = [];
+  const widths = new Map([
+    ["t580", 580], ["t581", 581], ["t600", 600], ["t601", 601],
+    ["d900", 900], ["d901", 901], ["d920", 920], ["d921", 921],
+    ["t580.1", 580.1], ["t600.1", 600.1],
+    ["d900.1", 900.1], ["d920.1", 920.1],
+  ]);
+  const fontWidths = { W: 16, i: 4, M: 18, " ": 5, "☃": 12, "&": 10 };
+  const listeners = {};
+  const canvasContext = {
+    font: "",
+    measureText(text) {
+      measured.push({ font: this.font, text });
+      const width = widths.get(text) ?? [...text].reduce((sum, char) => sum + (fontWidths[char] ?? 8), 0);
+      return { width };
+    },
+  };
   const document = {
     getElementById: (id) => elements.get(id),
-    createElement: () => ({ getContext: () => ({ measureText: (text) => ({ width: text.length * 10 }) }) }),
+    createElement: () => ({ getContext: () => canvasContext }),
   };
-  vm.runInNewContext(read("tools/title-length-checker.js"), { document });
-  for (const id of ["titleMeter", "descriptionMeter"]) {
-    assert.match(elements.get(id).innerHTML, /^<strong>.*<\/strong><span>.*<\/span>$/);
+  const window = { addEventListener: (name, listener) => { listeners[name] = listener; } };
+  vm.runInNewContext(read("tools/title-length-checker.js"), { document, window });
+
+  const update = (title, description) => {
+    elements.get("titleInput").value = title;
+    elements.get("descriptionInput").value = description;
+    elements.get("titleInput").listeners.input();
+  };
+  const titleMeter = elements.get("titleMeter");
+  const descriptionMeter = elements.get("descriptionMeter");
+
+  assert.match(titleMeter.innerHTML, /Status: No content/);
+  assert.match(descriptionMeter.innerHTML, /Status: No content/);
+  for (const [text, status] of [
+    ["t580", "optimal"], ["t580.1", "approaching"],
+    ["t581", "approaching"], ["t600", "approaching"],
+    ["t600.1", "over"], ["t601", "over"],
+  ]) {
+    update(text, "");
+    assert.equal(titleMeter.className, `length-meter ${status}`);
   }
+  for (const [text, status] of [
+    ["d900", "optimal"], ["d900.1", "approaching"],
+    ["d901", "approaching"], ["d920", "approaching"],
+    ["d920.1", "over"], ["d921", "over"],
+  ]) {
+    update("", text);
+    assert.equal(descriptionMeter.className, `length-meter ${status}`);
+  }
+
+  update("WiM ☃ &", "");
+  assert.match(titleMeter.innerHTML, /Characters: 7/);
+  assert.match(titleMeter.innerHTML, /Remaining: 530 px/);
+  assert.ok(measured.some((entry) => entry.text === "WiM ☃ &"));
+  update("W", "");
+  assert.match(titleMeter.innerHTML, /SEO Title: 16 \/ 600 px/);
+  update("i", "");
+  assert.match(titleMeter.innerHTML, /SEO Title: 4 \/ 600 px/);
+  update("   ", "   ");
+  assert.equal(titleMeter.className, "length-meter empty");
+  assert.match(titleMeter.innerHTML, /Characters: 3/);
+  assert.equal(measured.at(-1).text, "");
+  update("t601", "d921");
+  assert.match(titleMeter.innerHTML, /Exceeds by: 1 px/);
+  assert.match(descriptionMeter.innerHTML, /Exceeds by: 1 px/);
+  assert.ok(measured.some((entry) => entry.font === "400 20px Arial, sans-serif"));
+  assert.ok(measured.some((entry) => entry.font === "400 14px Arial, sans-serif"));
+  assert.equal(typeof listeners.resize, "function");
 });
 
 test("schema generator repeated controls receive unique IDs", () => {
