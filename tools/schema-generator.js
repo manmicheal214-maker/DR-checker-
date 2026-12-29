@@ -4,6 +4,7 @@ const outputEl=document.getElementById("schemaOutput");
 const statusEl=document.getElementById("schemaStatus");
 const generateBtn=document.getElementById("generateSchema");
 const copyBtn=document.getElementById("copySchema");
+let repeatFieldId = 0;
 
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const val=id=>document.getElementById(id)?.value.trim()||"";
@@ -33,35 +34,36 @@ function renderFields(){
  copyBtn.disabled=true;
 }
 function removeRow(btn){btn.closest(".repeat-row").remove();}
+function nextRepeatFieldId(name){repeatFieldId+=1;return name+"-"+repeatFieldId;}
 function addFaq(){
  const wrap=document.getElementById("faqItems"),row=document.createElement("div");row.className="repeat-row";
- row.innerHTML=area("Question","faqName","Question")+area("Answer","faqAnswer","Answer text")+'<button class="btn btn-secondary remove-row" type="button">Remove</button>';
+ row.innerHTML=area("Question",nextRepeatFieldId("faqName"),"Question")+area("Answer",nextRepeatFieldId("faqAnswer"),"Answer text")+'<button class="btn btn-secondary remove-row" type="button">Remove</button>';
  row.querySelector(".remove-row").onclick=()=>removeRow(row.querySelector(".remove-row"));wrap.appendChild(row);
 }
 function addStep(){
  const wrap=document.getElementById("howtoSteps"),row=document.createElement("div");row.className="repeat-row";
- row.innerHTML=field("Step name","stepName","text","Step name")+area("Step text","stepText","What to do")+ '<button class="btn btn-secondary remove-row" type="button">Remove</button>';
+ row.innerHTML=field("Step name",nextRepeatFieldId("stepName"),"text","Step name")+area("Step text",nextRepeatFieldId("stepText"),"What to do")+ '<button class="btn btn-secondary remove-row" type="button">Remove</button>';
  row.querySelector(".remove-row").onclick=()=>removeRow(row.querySelector(".remove-row"));wrap.appendChild(row);
 }
 function addHours(){
  const wrap=document.getElementById("hoursItems"),row=document.createElement("div");row.className="repeat-row";
- row.innerHTML=field("Opening hours","hoursEntry","text","Mo-Fr 09:00-17:00")+'<button class="btn btn-secondary remove-row" type="button">Remove</button>';
+ row.innerHTML=field("Opening hours",nextRepeatFieldId("hoursEntry"),"text","Mo-Fr 09:00-17:00")+'<button class="btn btn-secondary remove-row" type="button">Remove</button>';
  row.querySelector(".remove-row").onclick=()=>removeRow(row.querySelector(".remove-row"));wrap.appendChild(row);
 }
 function addCrumb(){
  const wrap=document.getElementById("crumbItems"),row=document.createElement("div");row.className="repeat-row";
- row.innerHTML=field("Name","crumbName","text","Home")+field("URL","crumbUrl","url","https://example.com/")+ '<button class="btn btn-secondary remove-row" type="button">Remove</button>';
+ row.innerHTML=field("Name",nextRepeatFieldId("crumbName"),"text","Home")+field("URL",nextRepeatFieldId("crumbUrl"),"url","https://example.com/")+ '<button class="btn btn-secondary remove-row" type="button">Remove</button>';
  row.querySelector(".remove-row").onclick=()=>removeRow(row.querySelector(".remove-row"));wrap.appendChild(row);
 }
 function nonempty(obj,key,value){if(value)obj[key]=value;}
 function buildObject(){
  const type=typeEl.value,obj={"@context":"https://schema.org","@type":type};
  if(type==="Article"){nonempty(obj,"headline",val("headline"));nonempty(obj,"description",val("description"));nonempty(obj,"image",val("image"));const author={ "@type":"Person" };nonempty(author,"name",val("authorName"));if(Object.keys(author).length>1)obj.author=author;const publisher={"@type":"Organization"};nonempty(publisher,"name",val("publisherName"));const logo={"@type":"ImageObject"};nonempty(logo,"url",val("publisherLogo"));if(Object.keys(logo).length>1)publisher.logo=logo;if(Object.keys(publisher).length>1)obj.publisher=publisher;nonempty(obj,"datePublished",val("datePublished"));nonempty(obj,"dateModified",val("dateModified"));}
- if(type==="FAQPage")obj.mainEntity=[...document.querySelectorAll("#faqItems .repeat-row")].map(row=>{const q=row.querySelector('textarea[id="faqName"]')?.value.trim()||"",a=row.querySelector('textarea[id="faqAnswer"]')?.value.trim()||"";const answer={"@type":"Answer"};nonempty(answer,"text",a);const question={"@type":"Question"};nonempty(question,"name",q);if(Object.keys(answer).length>1)question.acceptedAnswer=answer;return question;});
+ if(type==="FAQPage")obj.mainEntity=[...document.querySelectorAll("#faqItems .repeat-row")].map(row=>{const [questionField,answerField]=row.querySelectorAll("textarea"),q=questionField?.value.trim()||"",a=answerField?.value.trim()||"";const answer={"@type":"Answer"};nonempty(answer,"text",a);const question={"@type":"Question"};nonempty(question,"name",q);if(Object.keys(answer).length>1)question.acceptedAnswer=answer;return question;});
  if(type==="Product"){nonempty(obj,"name",val("productName"));nonempty(obj,"image",val("productImage"));nonempty(obj,"description",val("productDescription"));const brand={"@type":"Brand"};nonempty(brand,"name",val("brandName"));if(Object.keys(brand).length>1)obj.brand=brand;const offer={"@type":"Offer"};nonempty(offer,"price",val("price"));nonempty(offer,"priceCurrency",val("currency"));nonempty(offer,"availability",val("availability"));nonempty(offer,"url",val("productUrl"));obj.offers=offer;const rv=val("ratingValue"),rc=val("reviewCount");if(rv&&rc)obj.aggregateRating={"@type":"AggregateRating","ratingValue":rv,"reviewCount":rc};}
- if(type==="HowTo"){nonempty(obj,"name",val("howtoName"));nonempty(obj,"description",val("howtoDescription"));const h=Number(val("durationHours")||0),m=Number(val("durationMinutes")||0);if(h||m)obj.totalTime="PT"+(h?h+"H":"")+(m?m+"M":"");obj.step=[...document.querySelectorAll("#howtoSteps .repeat-row")].map(row=>{const s={"@type":"HowToStep"};nonempty(s,"name",row.querySelector('input[id="stepName"]')?.value.trim()||"");nonempty(s,"text",row.querySelector('textarea[id="stepText"]')?.value.trim()||"");return s;});}
+ if(type==="HowTo"){nonempty(obj,"name",val("howtoName"));nonempty(obj,"description",val("howtoDescription"));const h=Number(val("durationHours")||0),m=Number(val("durationMinutes")||0);if(h||m)obj.totalTime="PT"+(h?h+"H":"")+(m?m+"M":"");obj.step=[...document.querySelectorAll("#howtoSteps .repeat-row")].map(row=>{const [nameField]=row.querySelectorAll("input"),[textField]=row.querySelectorAll("textarea"),s={"@type":"HowToStep"};nonempty(s,"name",nameField?.value.trim()||"");nonempty(s,"text",textField?.value.trim()||"");return s;});}
  if(type==="LocalBusiness"){nonempty(obj,"name",val("businessName"));nonempty(obj,"image",val("businessImage"));const a={"@type":"PostalAddress"};nonempty(a,"streetAddress",val("streetAddress"));nonempty(a,"addressLocality",val("addressLocality"));nonempty(a,"addressRegion",val("addressRegion"));nonempty(a,"postalCode",val("postalCode"));nonempty(a,"addressCountry",val("addressCountry"));obj.address=a;nonempty(obj,"telephone",val("telephone"));nonempty(obj,"priceRange",val("priceRange"));obj.openingHours=[...document.querySelectorAll("#hoursItems input")].map(x=>x.value.trim()).filter(Boolean);}
- if(type==="BreadcrumbList")obj.itemListElement=[...document.querySelectorAll("#crumbItems .repeat-row")].map((row,i)=>{const x={"@type":"ListItem","position":i+1};nonempty(x,"name",row.querySelector('input[id="crumbName"]')?.value.trim()||"");nonempty(x,"item",row.querySelector('input[id="crumbUrl"]')?.value.trim()||"");return x;});
+ if(type==="BreadcrumbList")obj.itemListElement=[...document.querySelectorAll("#crumbItems .repeat-row")].map((row,i)=>{const [nameField,urlField]=row.querySelectorAll("input"),x={"@type":"ListItem","position":i+1};nonempty(x,"name",nameField?.value.trim()||"");nonempty(x,"item",urlField?.value.trim()||"");return x;});
  return obj;
 }
 function generate(){

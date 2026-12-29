@@ -61,7 +61,7 @@ index.html
 style.css
 script.js
 README.md
-worker/worker.js
+worker.js
 ```
 
 Do NOT put your Ahrefs API key anywhere in these GitHub files.
@@ -116,7 +116,7 @@ Create a new Worker.
 Copy the contents of:
 
 ```text
-worker/worker.js
+worker.js
 ```
 
 into the Worker.
@@ -279,7 +279,7 @@ Before production deployment, verify the current Ahrefs API documentation for:
 The API implementation is intentionally isolated in:
 
 ```text
-worker/worker.js
+worker.js
 ```
 
 The response parser is isolated in:
@@ -382,7 +382,7 @@ https://YOUR-USERNAME.github.io
 Check the current Ahrefs API documentation and verify the request schema in:
 
 ```text
-worker/worker.js
+worker.js
 ```
 
 The Batch Analysis API schema can change, so the request and response parser may need updating.
@@ -420,7 +420,7 @@ Review Ahrefs API terms, licensing requirements, and attribution requirements be
 
 # SEO tool maintenance
 
-The SEO tool surfaces are generated from `tools/tools-manifest.json`. The manifest is the single source of truth for the 15 public tools.
+The SEO tool surfaces are generated from `tools/tools-manifest.json`. The manifest is the single source of truth for the 18 public tools.
 
 To add a new tool:
 
@@ -434,6 +434,12 @@ Run the same check locally with:
 
 ```bash
 node scripts/sync-tools.js --check
+```
+
+Run focused frontend regression tests with:
+
+```bash
+node --test tests/frontend.test.js
 ```
 
 No framework or build step is required.

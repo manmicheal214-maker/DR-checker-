@@ -456,7 +456,9 @@ function download(filename, type, content) {
 }
 
 function csvCell(value) {
-  return `"${String(value).replace(/"/g, '""')}"`;
+  const raw = String(value ?? "");
+  const safe = /^[\s\u0000-\u001f]*[=+\-@]/.test(raw) ? "'" + raw : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 csvBtn.addEventListener("click", () => {
