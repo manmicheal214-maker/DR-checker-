@@ -74,7 +74,8 @@ function metric(label, value, detail = "") {
 }
 function issue(text) { return `<li>${esc(text)}</li>`; }
 function csvCell(value) {
-  const s = String(value ?? "");
+  const raw = String(value ?? "");
+  const s = /^[\s\u0000-\u001f]*[=+\-@]/.test(raw) ? "'" + raw : raw;
   return '"' + s.replace(/"/g, '""') + '"';
 }
 function downloadCsv() {

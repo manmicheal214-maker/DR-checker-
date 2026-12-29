@@ -338,7 +338,8 @@ function clearAll() {
 }
 
 function escapeCsv(value) {
-  const text = String(value ?? "");
+  const raw = String(value ?? "");
+  const text = /^[\s\u0000-\u001f]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 function downloadCsv() {
@@ -358,14 +359,14 @@ function downloadCsv() {
 }
 
 if (exampleButton) exampleButton.addEventListener("click", () => {
-  domainInput.value = ["wikipedia.org", "github.com", "nytimes.com", "shopify.com", "moz.com"].join("\\n");
+  domainInput.value = ["wikipedia.org", "github.com", "nytimes.com", "shopify.com", "moz.com"].join("\n");
   updateCounter();
   hideInputError();
 });
 if (retryFailedButton) retryFailedButton.addEventListener("click", async () => {
   const failed = allResults.filter((result) => result.status !== "success").map((result) => result.domain).filter(Boolean);
   if (!failed.length) return;
-  domainInput.value = failed.join("\\n");
+  domainInput.value = failed.join("\n");
   updateCounter();
   await checkDomains();
 });
