@@ -50,6 +50,7 @@ function homeList() {
 const SITEMAP_LASTMOD = {
   "/": "2026-11-12",
   "/tools/": "2026-11-12",
+  "/tools/ai-crawlability-checker.html": "2026-12-30",
   "/tools/redirect-checker.html": "2026-11-12",
   "/tools/site-audit.html": "2026-11-12",
   "/tools/site-audit-domain.html": "2026-11-12",
@@ -193,6 +194,7 @@ function jsonLdHub(source) {
 
 
 const FAQ_TOOL_PAGES = new Set([
+  "tools/ai-crawlability-checker.html",
   "tools/site-audit.html", "tools/meta-preview.html", "tools/dns-lookup.html",
   "tools/broken-links.html", "tools/security-headers.html", "tools/ssl-checker.html",
   "tools/sitemap-generator.html", "tools/robots-generator.html",

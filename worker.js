@@ -27,6 +27,7 @@ const LINKS_RATE_LIMIT = 15;
 const HEADERS_RATE_LIMIT = 15;
 const SSL_RATE_LIMIT = 20;
 const SITEMAP_RATE_LIMIT = 15;
+const AI_CRAWLABILITY_RATE_LIMIT = 15;
 const SSL_TIMEOUT_MS = 15000;
 
 const DR_PER_IP_LIMIT = 10; // requests/hour/IP
@@ -907,6 +908,238 @@ async function handleDiscoverSitemap(request, env) {
   }, 200, request, env);
 }
 
+function parseRobotsRules(text, userAgent) {
+  const normalizedAgent = userAgent.toLowerCase();
+  const groups = [];
+  let current = null;
+
+  for (const rawLine of String(text || "").split(/\r?\n/)) {
+    const line = rawLine.replace(/#.*/, "").trim();
+    if (!line) continue;
+    const colon = line.indexOf(":");
+    if (colon < 0) continue;
+    const field = line.slice(0, colon).trim().toLowerCase();
+    const value = line.slice(colon + 1).trim();
+    if (field === "user-agent") {
+      if (!current || current.rules.length) {
+        current = { agents: [], rules: [] };
+        groups.push(current);
+      }
+      current.agents.push(value.toLowerCase());
+    } else if ((field === "allow" || field === "disallow") && current) {
+      if (value) current.rules.push({ field, value });
+    }
+  }
+
+  const matchingRules = [];
+  for (const group of groups) {
+    const exact = group.agents.some((agent) => agent === normalizedAgent || normalizedAgent.includes(agent));
+    const wildcard = group.agents.includes("*");
+    if (exact || wildcard) {
+      matchingRules.push(...group.rules);
+    }
+  }
+
+  return matchingRules;
+}
+
+function robotsDirectiveForPath(rules, path) {
+  let longestAllow = -1;
+  let longestDisallow = -1;
+  for (const rule of rules) {
+    let pattern = rule.value;
+    if (!pattern) continue;
+    if (pattern.includes("*")) {
+      const prefix = pattern.split("*")[0];
+      if (!path.startsWith(prefix)) continue;
+    } else if (!path.startsWith(pattern)) {
+      continue;
+    }
+    if (rule.field === "allow") longestAllow = Math.max(longestAllow, pattern.length);
+    else longestDisallow = Math.max(longestDisallow, pattern.length);
+  }
+  if (longestAllow >= 0 && longestAllow >= longestDisallow) return "allowed";
+  if (longestDisallow >= 0) return "blocked";
+  return "allowed";
+}
+
+async function handleCheckAiCrawlability(request, env) {
+  const limited = await enforceRateLimit(request, env, "ai-crawlability", AI_CRAWLABILITY_RATE_LIMIT);
+  if (limited) return limited;
+
+  let body;
+  try { body = await request.json(); } catch {
+    return jsonResponse({ success: false, error: "Invalid JSON request." }, 400, request, env);
+  }
+
+  if (!body?.url || typeof body.url !== "string") {
+    return jsonResponse({ success: false, error: "Provide a page URL." }, 400, request, env);
+  }
+  const url = normalizeToolUrl(body.url);
+  if (!url) return jsonResponse({ success: false, error: "Enter a valid http/https page URL." }, 400, request, env);
+
+  const budget = createBudget(TOOL_SUBREQUEST_LIMIT);
+  const cache = new Map();
+  const page = await ssrfSafeFetch(url, { method: "GET", maxHops: 3, timeoutMs: 15000 }, budget, cache);
+  if (!page.ok || !page.response) {
+    return jsonResponse({
+      success: false,
+      error: page.error || "Unable to fetch the page.",
+      final_url: page.finalUrl || null,
+      status: page.finalStatus || null,
+    }, 200, request, env);
+  }
+
+  const html = await readBodyCap(page.response, 300 * 1024);
+  const finalUrl = page.finalUrl || url;
+  let parsed;
+  try { parsed = new URL(finalUrl); } catch {
+    return jsonResponse({ success: false, error: "Unable to determine the final page URL." }, 200, request, env);
+  }
+
+  const origin = parsed.origin;
+  const robotsUrl = `${origin}/robots.txt`;
+  const llmsUrl = `${origin}/llms.txt`;
+  const llmsFullUrl = `${origin}/llms-full.txt`;
+
+  const robotsResult = await ssrfSafeFetch(robotsUrl, { method: "GET", maxHops: 2, timeoutMs: 10000 }, budget, cache);
+  let robotsText = "";
+  let robotsStatus = "missing";
+  if (robotsResult.ok && robotsResult.response) {
+    robotsStatus = robotsResult.finalStatus >= 200 && robotsResult.finalStatus < 400 ? "found" : "missing";
+    if (robotsStatus === "found") robotsText = await readBodyCap(robotsResult.response, 200 * 1024);
+  }
+
+  const llmsResult = await ssrfSafeFetch(llmsUrl, { method: "GET", maxHops: 2, timeoutMs: 10000 }, budget, cache);
+  let llmsStatus = "missing";
+  let llmsText = "";
+  if (llmsResult.ok && llmsResult.response) {
+    llmsStatus = llmsResult.finalStatus >= 200 && llmsResult.finalStatus < 400 ? "found" : "missing";
+    if (llmsStatus === "found") llmsText = await readBodyCap(llmsResult.response, 200 * 1024);
+  }
+
+  const llmsFullResult = await ssrfSafeFetch(llmsFullUrl, { method: "GET", maxHops: 2, timeoutMs: 10000 }, budget, cache);
+  const llmsFullStatus = llmsFullResult.ok && llmsFullResult.response &&
+    llmsFullResult.finalStatus >= 200 && llmsFullResult.finalStatus < 400 ? "found" : "missing";
+
+  const metaRobots = decodeBasicEntities(metaByName(html, "robots"));
+  const metaParts = metaRobots.toLowerCase().split(",").map((part) => part.trim()).filter(Boolean);
+  const metaBlocked = metaParts.some((part) => ["noindex", "nofollow", "none"].includes(part));
+  const xRobotsTag = page.response.headers.get("X-Robots-Tag") || "";
+  const xParts = xRobotsTag.toLowerCase().split(",").map((part) => part.trim()).filter(Boolean);
+  const headerBlocked = xParts.some((part) => ["noindex", "nofollow", "none"].includes(part));
+
+  const aiBots = [
+    ["GPTBot", "OpenAI"],
+    ["ChatGPT-User", "OpenAI"],
+    ["Google-Extended", "Google"],
+    ["ClaudeBot", "Anthropic"],
+    ["Claude-Web", "Anthropic"],
+    ["PerplexityBot", "Perplexity"],
+    ["CCBot", "Common Crawl"],
+  ];
+  const botResults = aiBots.map(([bot, provider]) => {
+    const rules = robotsStatus === "found" ? parseRobotsRules(robotsText, bot) : [];
+    return {
+      bot,
+      provider,
+      status: robotsStatus === "found" ? robotsDirectiveForPath(rules, parsed.pathname + parsed.search) : "unknown",
+    };
+  });
+
+  const title = decodeBasicEntities(htmlTitle(html));
+  const description = decodeBasicEntities(metaByName(html, "description"));
+  const canonical = decodeBasicEntities(firstLinkCanonical(html));
+  const hasJsonLd = /<script[^>]+type=["']application\/ld\+json["']/i.test(html);
+  const hasMain = /<(main|article)\b/i.test(html);
+  const cleanedText = html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+  const wordCount = cleanedText ? cleanedText.split(/\s+/).length : 0;
+  const contentType = page.response.headers.get("Content-Type") || "";
+  const hasSitemapLink = /<sitemap\b/i.test(llmsText) || /<link[^>]+rel=["'][^"']*(sitemap)[^"']*["']/i.test(html);
+
+  let score = 100;
+  const findings = [];
+  if (metaBlocked) {
+    score -= 25;
+    findings.push({ severity: "critical", title: "Meta robots blocks indexing", detail: `The page's meta robots tag contains ${metaRobots}.` });
+  }
+  if (headerBlocked) {
+    score -= 25;
+    findings.push({ severity: "critical", title: "X-Robots-Tag blocks indexing", detail: `The response header contains ${xRobotsTag}.` });
+  }
+  const blockedBots = botResults.filter((bot) => bot.status === "blocked");
+  if (blockedBots.length) {
+    score -= Math.min(20, blockedBots.length * 5);
+    findings.push({ severity: "warning", title: "AI bots are blocked in robots.txt", detail: `${blockedBots.map((bot) => bot.bot).join(", ")} are blocked for this page.` });
+  }
+  if (llmsStatus !== "found" && llmsFullStatus !== "found") {
+    score -= 10;
+    findings.push({ severity: "info", title: "No llms.txt file found", detail: "An llms.txt or llms-full.txt file can give AI assistants a concise discovery document." });
+  }
+  if (wordCount < 300) {
+    score -= 20;
+    findings.push({ severity: "warning", title: "Low visible text content", detail: `Only approximately ${wordCount} visible words were detected in the HTML response.` });
+  }
+  if (!hasMain) {
+    score -= 5;
+    findings.push({ severity: "info", title: "No main/article content landmark", detail: "A <main> or <article> element is not present in the HTML." });
+  }
+  if (!canonical) {
+    score -= 5;
+    findings.push({ severity: "info", title: "Canonical URL missing", detail: "No canonical link element was found." });
+  }
+  if (!hasJsonLd) {
+    score -= 5;
+    findings.push({ severity: "info", title: "No JSON-LD structured data", detail: "No application/ld+json block was found in the response HTML." });
+  }
+  if (!title) {
+    score -= 5;
+    findings.push({ severity: "warning", title: "Page title missing", detail: "No title element was found." });
+  }
+  if (!description) {
+    score -= 5;
+    findings.push({ severity: "info", title: "Meta description missing", detail: "No meta description was found." });
+  }
+  if (!findings.length) {
+    findings.push({ severity: "pass", title: "No common crawlability issues found", detail: "The page returned enough HTML and no common AI crawl restrictions were detected." });
+  }
+  score = Math.max(0, score);
+
+  return jsonResponse({
+    success: true,
+    url,
+    final_url: finalUrl,
+    final_status: page.finalStatus,
+    score,
+    rating: score >= 85 ? "Excellent" : score >= 70 ? "Good" : score >= 50 ? "Needs work" : "Poor",
+    robots_txt: { status: robotsStatus, url: robotsUrl },
+    llms_txt: { status: llmsStatus, url: llmsUrl },
+    llms_full_txt: { status: llmsFullStatus, url: llmsFullUrl },
+    meta_robots: metaRobots || "not set",
+    x_robots_tag: xRobotsTag || "not set",
+    ai_bots: botResults,
+    page_signals: {
+      title: title || null,
+      description: description || null,
+      canonical: canonical || null,
+      word_count: wordCount,
+      has_main_or_article: hasMain,
+      has_json_ld: hasJsonLd,
+      content_type: contentType,
+      sitemap_link: hasSitemapLink,
+    },
+    findings,
+    subrequests_used: TOOL_SUBREQUEST_LIMIT - budget.remaining(),
+  }, 200, request, env);
+}
+
 async function handleCheck(request, env) {
   if (!env.AHREFS_API_KEY) {
     return jsonResponse({ success: false, error: "AHREFS_API_KEY is not configured in Cloudflare Workers.", version: VERSION }, 500, request, env);
@@ -988,6 +1221,7 @@ export default {
     if (url.pathname === "/check-headers" && request.method === "POST") return handleCheckHeaders(request, env);
     if (url.pathname === "/check-ssl" && request.method === "POST") return handleCheckSsl(request, env);
     if (url.pathname === "/discover-sitemap" && request.method === "POST") return handleDiscoverSitemap(request, env);
+    if (url.pathname === "/check-ai-crawlability" && request.method === "POST") return handleCheckAiCrawlability(request, env);
 
     return jsonResponse({ success: false, error: "Not Found", version: VERSION }, 404, request, env);
   },

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Check a page for AI crawler access, robots.txt restrictions, llms.txt discovery, meta directives, structured data, and visible text signals.">
+<title>AI Crawlability Checker — CheckDR</title>
+<link rel="canonical" href="https://checkdr.net/tools/ai-crawlability-checker.html">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AI Crawlability Checker — CheckDR">
+<meta property="og:description" content="Audit one URL for AI crawler access and AI discovery signals.">
+<meta property="og:url" content="https://checkdr.net/tools/ai-crawlability-checker.html">
+<meta property="og:site_name" content="CheckDR">
+<meta property="og:image" content="https://checkdr.net/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="CheckDR: free SEO tools">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI Crawlability Checker — CheckDR">
+<meta name="twitter:description" content="Audit one URL for AI crawler access and AI discovery signals.">
+<meta name="twitter:image" content="https://checkdr.net/og-image.png">
+<link rel="stylesheet" href="/style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"AI Crawlability Checker","url":"https://checkdr.net/tools/ai-crawlability-checker.html","applicationCategory":"SEO Tool","operatingSystem":"Any (web-based)","description":"Check AI crawler access and AI discovery signals for a page URL.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What does a blocked bot mean?","acceptedAnswer":{"@type":"Answer","text":"A bot is marked blocked when matching robots.txt directives disallow the final page path. Server or provider-side access controls may also affect crawling independently of this check."}},{"@type":"Question","name":"Is llms.txt required?","acceptedAnswer":{"@type":"Answer","text":"No. llms.txt is an emerging discovery convention and is optional. Its presence can help provide a concise AI-readable summary or index, but it does not replace robots.txt or a crawlable page."}},{"@type":"Question","name":"Does this guarantee indexing or citations?","acceptedAnswer":{"@type":"Answer","text":"No. The score measures crawlability and discoverability signals only. AI providers decide independently whether to crawl, retain, train on, retrieve, or cite content."}}]}]}</script>
+</head>
+<body>
+<main class="container tools-page">
+<nav class="tools-nav"><a href="/">← DR Checker</a><a href="/tools/">Tools</a><span class="tool-links"><a href="/tools/ai-crawlability-checker.html">AI crawlability</a><a href="/tools/redirect-checker.html">Redirect checker</a><a href="/tools/site-audit.html">Single-page audit</a><a href="/tools/site-audit-domain.html">Domain audit</a><a href="/tools/meta-preview.html">Meta preview</a><a href="/tools/dns-lookup.html">DNS lookup</a><a href="/tools/broken-links.html">Broken links</a><a href="/tools/security-headers.html">Security headers</a><a href="/tools/ssl-checker.html">SSL checker</a><a href="/tools/title-length-checker.html">Title/meta length</a><a href="/tools/readability-checker.html">Readability</a><a href="/tools/writing-clarity-checker.html">Writing clarity</a><a href="/tools/schema-generator.html">Schema generator</a><a href="/tools/sitemap-generator.html">Sitemap generator</a><a href="/tools/robots-generator.html">Robots.txt generator</a><a href="/tools/social-preview-builder.html">Social preview</a><a href="/tools/hreflang-generator.html">Hreflang</a><a href="/tools/keyword-clustering.html">Keyword clustering</a><a href="/tools/dofollow-nofollow-checker.html">Dofollow/nofollow</a></span></nav>
+<header class="tool-hero">
+  <div class="hero-brand">CheckDR</div>
+  <h1>AI crawlability checker</h1>
+  <p>Check whether a page is accessible to common AI crawlers and whether it exposes useful AI discovery signals.</p>
+</header>
+<section class="panel tool-input">
+  <label for="aiCrawlUrl">Page URL</label>
+  <input class="search-input" id="aiCrawlUrl" type="url" placeholder="https://example.com/article" autocomplete="url" spellcheck="false">
+  <div class="actions">
+    <button class="btn btn-primary" id="aiCrawlRun">Check crawlability</button>
+    <button class="btn btn-secondary" id="aiCrawlClear">Clear</button>
+  </div>
+  <p class="tool-note">The check follows up to 3 redirects and reports common crawlers and discovery files. It does not prove that a provider will use or cite the page.</p>
+</section>
+<section class="panel loading-panel hidden" id="aiCrawlLoading" aria-live="polite">
+  <div class="spinner"></div>
+  <div><strong>Checking AI crawlability…</strong><p>Fetching the page and discovery files.</p></div>
+</section>
+<section class="panel error-panel hidden" id="aiCrawlError" role="alert"><strong>Check failed</strong><p id="aiCrawlErrorText"></p></section>
+<section class="panel tool-results hidden" id="aiCrawlResults">
+  <div class="section-header">
+    <div><h2>Crawlability report</h2><p id="aiCrawlContext"></p></div>
+  </div>
+  <div id="aiCrawlSummary" class="audit-summary"></div>
+  <div class="audit-issues">
+    <h3>Findings</h3>
+    <ul id="aiCrawlFindings"></ul>
+  </div>
+  <h3>AI bot rules</h3>
+  <div class="tool-table">
+    <table>
+      <thead><tr><th>Bot</th><th>Provider</th><th>Page status</th></tr></thead>
+      <tbody id="aiCrawlBots"></tbody>
+    </table>
+  </div>
+  <h3>Discovery and page signals</h3>
+  <div id="aiCrawlSignals" class="audit-summary"></div>
+</section>
+<section class="panel content-panel">
+  <h2>How this check works</h2>
+  <p>The server fetches the final page response, parses `robots.txt` and llms discovery files, then checks common HTML and response-header signals. The report is informational and is not a provider-specific crawl authorization result.</p>
+  <h2>Frequently asked questions</h2>
+  <div class="faq-item"><h3>What does a blocked bot mean?</h3><p>A bot is marked blocked when matching robots.txt directives disallow the final page path. Server or provider-side access controls may also affect crawling independently of this check.</p></div>
+  <div class="faq-item"><h3>Is llms.txt required?</h3><p>No. llms.txt is an emerging discovery convention and is optional. Its presence can help provide a concise AI-readable summary or index, but it does not replace robots.txt or a crawlable page.</p></div>
+  <div class="faq-item"><h3>Does this guarantee indexing or citations?</h3><p>No. The score measures crawlability and discoverability signals only. AI providers decide independently whether to crawl, retain, train on, retrieve, or cite content.</p></div>
+</section>
+<!-- footer:start -->
+<footer class="site-footer">
+  <p>CheckDR — free bulk Domain Rating checker.</p>
+  <p>Ahrefs and Domain Rating are trademarks of their respective owners. CheckDR is not affiliated with Ahrefs.</p>
+  <nav aria-label="Site footer">
+    <a href="/about.html">About</a><span aria-hidden="true">|</span>
+    <a href="/how-it-works.html">How It Works</a><span aria-hidden="true">|</span>
+    <a href="/privacy.html">Privacy</a><span aria-hidden="true">|</span>
+    <a href="/terms.html">Terms</a><span aria-hidden="true">|</span>
+    <a href="/contact.html">Contact</a><span aria-hidden="true">|</span>
+    <a href="#" id="cookieSettingsLink">Cookie settings</a>
+  </nav>
+</footer>
+<!-- footer:end -->
+</main>
+<script src="/tools/ai-crawlability-checker.js" defer></script>
+<script src="/consent.js" defer></script>
+</body>
+</html>

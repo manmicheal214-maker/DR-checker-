@@ -422,7 +422,7 @@ Review Ahrefs API terms, licensing requirements, and attribution requirements be
 
 # SEO tool maintenance
 
-The SEO tool surfaces are generated from `tools/tools-manifest.json`. The manifest is the single source of truth for the 18 public tools.
+The SEO tool surfaces are generated from `tools/tools-manifest.json`. The manifest is the single source of truth for the 19 public tools.
 
 To add a new tool:
 

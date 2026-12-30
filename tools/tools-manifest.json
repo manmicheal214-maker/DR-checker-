@@ -1,6 +1,12 @@
 {
   "tools": [
     {
+      "slug": "ai-crawlability-checker",
+      "title": "AI crawlability checker",
+      "description": "Check whether an URL is accessible to AI crawlers and discoverable by AI assistants.",
+      "navLabel": "AI crawlability"
+    },
+    {
       "slug": "redirect-checker",
       "title": "Redirect checker",
       "description": "Trace a URL's redirect chain and inspect the final HTTP status.",
