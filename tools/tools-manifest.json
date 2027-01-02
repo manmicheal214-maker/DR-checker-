@@ -3,7 +3,7 @@
     {
       "slug": "ai-crawlability-checker",
       "title": "AI crawlability checker",
-      "description": "Check whether an URL is accessible to AI crawlers and discoverable by AI assistants.",
+      "description": "Check whether a URL is accessible to AI crawlers and discoverable by AI assistants.",
       "navLabel": "AI crawlability"
     },
     {

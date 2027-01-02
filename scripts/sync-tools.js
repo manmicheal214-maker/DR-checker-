@@ -50,7 +50,7 @@ function homeList() {
 const SITEMAP_LASTMOD = {
   "/": "2026-11-12",
   "/tools/": "2026-11-12",
-  "/tools/ai-crawlability-checker.html": "2026-12-30",
+  "/tools/ai-crawlability-checker.html": "2027-01-02",
   "/tools/redirect-checker.html": "2026-11-12",
   "/tools/site-audit.html": "2026-11-12",
   "/tools/site-audit-domain.html": "2026-11-12",
